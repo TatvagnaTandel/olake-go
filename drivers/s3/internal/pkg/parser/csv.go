@@ -77,9 +77,9 @@ func (p *CSVParser) InferSchema(_ context.Context, reader io.Reader) (_ *types.S
 		sampleRows = append(sampleRows, firstRow)
 	}
 
-	// Read a few sample rows to infer data types (max 100 samples)
+	// Read up to 100 more rows to infer data types after the header or first data row.
 	maxSamples := 100
-	for i := len(sampleRows); i < maxSamples; i++ {
+	for i := 0; i < maxSamples; i++ {
 		row, err := csvReader.Read()
 		if err == io.EOF {
 			break

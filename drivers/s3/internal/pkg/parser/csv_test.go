@@ -361,7 +361,7 @@ func TestCSVParser_InferSchema_WithoutHeader(t *testing.T) {
 	}{
 		{name: "single data row", data: "42\n", expectedType: types.Float64},
 		{name: "mixed types after skipped row", data: "metadata\nunknown\n42\n", skipRows: 1, expectedType: types.String},
-		{name: "first 100 data rows", data: strings.Repeat("42\n", 100) + "unknown\n", expectedType: types.Float64},
+		{name: "stops sampling after row 101", data: strings.Repeat("42\n", 101) + "unknown\n", expectedType: types.Float64},
 	}
 
 	for _, tt := range tests {
@@ -376,6 +376,24 @@ func TestCSVParser_InferSchema_WithoutHeader(t *testing.T) {
 			assert.Equal(t, tt.expectedType, fieldType)
 		})
 	}
+}
+
+func TestCSVParser_StreamRecords_WithoutHeaderIncludesRow101InSchema(t *testing.T) {
+	csvData := strings.Repeat("42\n", 100) + "unknown\n"
+	ctx := context.Background()
+	parser := NewCSVParser(CSVConfig{Delimiter: ","}, types.NewStream("test", "test", nil))
+	_, err := parser.InferSchema(ctx, strings.NewReader(csvData))
+	require.NoError(t, err)
+
+	var values []any
+	err = parser.StreamRecords(ctx, strings.NewReader(csvData), func(_ context.Context, record map[string]any) error {
+		values = append(values, record["column_0"])
+		return nil
+	})
+	require.NoError(t, err)
+	require.Len(t, values, 101)
+	assert.Equal(t, "42", values[0])
+	assert.Equal(t, "unknown", values[100])
 }
 
 func TestCSVParser_InferSchema_WithTimestamps(t *testing.T) {
